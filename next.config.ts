@@ -5,11 +5,11 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "**", // همه‌ی دامنه‌ها
-      },
-      {
-        protocol: "http",
-        hostname: "**", // اگه http هم بخوای
+        // FIX: Restrict to specific domains instead of wildcard "**" for security
+        // Replace with your actual image CDN domain(s)
+        hostname: process.env.NEXT_PUBLIC_IMAGE_DOMAIN || "localhost",
+        port: "",
+        pathname: "/**",
       },
     ],
   },

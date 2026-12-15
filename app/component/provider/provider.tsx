@@ -2,29 +2,28 @@
 
 import { ReactNode, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SessionProvider } from "next-auth/react";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { ThemeProvider } from "next-themes";
 import '@ant-design/v5-patch-for-react-19';
 import { useSetDefaultTheme } from "@/app/Store/useStore";
+import ErrorBoundary from "../ErrorBoundary";
 
 const queryClient = new QueryClient();
 
 export function Providers({ children }: { children: ReactNode }) {
-
   const setTheme = useSetDefaultTheme();
 
-  useEffect(()=>{
-   setTheme();
-  },[])
+  useEffect(() => {
+    setTheme();
+  }, [setTheme]);
 
   return (
-    <ThemeProvider attribute="class" enableSystem defaultTheme="system">
-      <AntdRegistry>
-        <SessionProvider>
+    <ErrorBoundary>
+      <ThemeProvider attribute="class" enableSystem defaultTheme="system">
+        <AntdRegistry>
           <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-        </SessionProvider>
-      </AntdRegistry>
-    </ThemeProvider>
+        </AntdRegistry>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }

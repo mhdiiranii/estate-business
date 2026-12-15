@@ -1,62 +1,99 @@
+import { createClient } from "@/app/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import User from "@/app/models/mongoose/User";
-import bcrypt from "bcryptjs";
-import dbConnect from "@/app/lib/mongoClient";
+import { registerSchema } from "@/app/lib/validation";
+import { authRateLimiter } from "@/app/lib/rateLimit";
 import CreateUserCode from "@/app/lib/userCode";
+import { ZodError } from "zod";
+
+function getClientIp(req: NextRequest): string {
+  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+         req.headers.get("x-real-ip") ||
+         "unknown";
+}
+
+function addRateLimitHeaders(res: NextResponse, rateLimitInfo: { allowed: boolean; remaining: number; resetTime: number }) {
+  res.headers.set("X-RateLimit-Remaining", rateLimitInfo.remaining.toString());
+  res.headers.set("X-RateLimit-Reset", Math.ceil(rateLimitInfo.resetTime / 1000).toString());
+  if (!rateLimitInfo.allowed) {
+    res.headers.set("Retry-After", Math.ceil((rateLimitInfo.resetTime - Date.now()) / 1000).toString());
+  }
+}
 
 export async function POST(req: NextRequest) {
-  await dbConnect();
-  const {username,email,password} = await req.json();
-  const methodIs = req.method;
+  const supabase = await createClient();
 
-  if (methodIs != "POST") {
-    return NextResponse.json({}, { status: 405 });
+  const clientIp = getClientIp(req);
+  const rateLimitInfo = authRateLimiter(clientIp);
+  if (!rateLimitInfo.allowed) {
+    const response = NextResponse.json(
+      { error: "Too many registration attempts. Please try again later." },
+      { status: 429 }
+    );
+    addRateLimitHeaders(response, rateLimitInfo);
+    return response;
+  }
+
+  if (req.method !== "POST") {
+    return NextResponse.json({ error: "Method not allowed" }, { status: 405 });
   }
 
   try {
-    if (!username && !email && !password) {
-      return NextResponse.json({}, { status: 400 });
-    }
+    const body = await req.json();
+    const { username, email, password, role } = registerSchema.parse(body);
 
-    const user = await User.findOne({ $or: [{ username }, { email }] });
-    if (user) {
-      return NextResponse.json({ message: "user already exists", operation: false }, { status: 409 });
-    }
-
-    if (password) {
-      let userCode: string = "";
-      let exists: null | boolean = true;
-      while (exists) {
-        userCode = CreateUserCode();
-        exists = await User.findOne({ userCode });
-      }
-      const hashPass = await bcrypt.hash(password, 10);
-      await User.create({
+    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
         username,
-        email,
-        password: hashPass,
-        userCode,
-      });
-      return NextResponse.json(
-        {
-          message: "user was created",
-          operation: true,
-        },
-        {
-          status: 200,
-        }
-      );
-    }
-  } catch (error) {
-    return NextResponse.json(
-      {
-        message: "there are a problem in server!",
-        operation: false,
-        error:error
+        role: role || "user",
       },
-      {
-        status: 500,
+    });
+
+    if (authError) {
+      if (authError.message.includes("already registered")) {
+        return NextResponse.json({ error: "User already exists" }, { status: 409 });
       }
+      throw authError;
+    }
+
+    const userId = authData.user?.id;
+
+    let userCode: string = "";
+    let exists = true;
+    while (exists) {
+      userCode = CreateUserCode();
+      const { data } = await supabase.from("profiles").select("id").eq("user_code", userCode).single();
+      exists = !!data;
+    }
+
+    const { error: profileError } = await supabase.from("profiles").insert({
+      id: userId,
+      username,
+      email,
+      user_code: userCode,
+      role: role || "user",
+    });
+
+    if (profileError) throw profileError;
+
+    const response = NextResponse.json(
+      { message: "User created successfully", operation: true, userId },
+      { status: 201 }
     );
+    addRateLimitHeaders(response, rateLimitInfo);
+    return response;
+  } catch (error) {
+    if (error instanceof ZodError) {
+      const response = NextResponse.json(
+        { error: "Invalid registration data", details: error.issues },
+        { status: 400 }
+      );
+      addRateLimitHeaders(response, rateLimitInfo);
+      return response;
+    }
+    console.error("Registration error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

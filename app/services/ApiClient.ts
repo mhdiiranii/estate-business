@@ -1,22 +1,51 @@
-import axios from "axios";
+import axios, { AxiosInstance } from "axios";
 import { RegisterUser } from "../models/types/user";
 
-const ApiClient = () => {
-  const AxiosRequest = axios.create({
-    baseURL: "/api/",
-    headers: { "Content-Type": "application/json" },
-  });
+// FIX: Singleton pattern - create axios instance once, reuse across calls
+let axiosInstance: AxiosInstance | null = null;
 
-  const getProperti = (page: number, limit: number | null) => AxiosRequest.get(`properti?page=${page}&limit=${limit}`);
-  const getCompanies = (page: number, limit: number | null) => AxiosRequest.get(`companies?page=${page}&limit=${limit}`);
-  const register = (data: RegisterUser) => AxiosRequest.post(`auth/register`, data);
-  const filtersItem = () => AxiosRequest.get(`properti/filter-items`);
+function getAxiosInstance(): AxiosInstance {
+  if (!axiosInstance) {
+    axiosInstance = axios.create({
+      baseURL: "/api/",
+      headers: { "Content-Type": "application/json" },
+      // Add timeout to prevent hanging requests
+      timeout: 10000,
+    });
+
+    // Add response interceptor for consistent error handling
+    axiosInstance.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        // Normalize error response
+        const message = error.response?.data?.message || error.message || "An error occurred";
+        return Promise.reject(new Error(message));
+      }
+    );
+  }
+  return axiosInstance;
+}
+
+const ApiClient = () => {
+  const client = getAxiosInstance();
+
+  const getProperti = (page: number, limit: number | null) =>
+    client.get(`properti?page=${page}&limit=${limit}`);
+
+  const getCompanies = (page: number, limit: number | null) =>
+    client.get(`companies?page=${page}&limit=${limit}`);
+
+  const register = (data: RegisterUser) =>
+    client.post(`auth/register`, data);
+
+  const filtersItem = () =>
+    client.get(`properti/filter-items`);
 
   return {
     getProperti,
     register,
     getCompanies,
-    filtersItem
+    filtersItem,
   };
 };
 

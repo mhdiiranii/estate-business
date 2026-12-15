@@ -1,7 +1,8 @@
-import { Document } from "mongoose";
 import { Dispatch, SetStateAction } from "react";
 
-export interface PropertiType extends Document {
+export interface PropertiType {
+  id?: string;
+  properties_code?: string;
   name?: string;
   province?: string;
   city?: string;
@@ -16,21 +17,28 @@ export interface PropertiType extends Document {
   property_type?: string;
   features?: string[];
   images: string[];
+  created_at?: string;
+  updated_at?: string;
 }
 
-export interface LikeType extends Document {
-  userId: string;
-  propertiId: string;
+export interface LikeType {
+  id?: string;
+  user_id: string;
+  properti_id: string;
+  created_at?: string;
 }
 
 type Coment = {
-  userId: string;
+  user_id: string;
   text: string;
 };
 
-export interface CommentType extends Document {
-  propertiId: string;
+export interface CommentType {
+  id?: string;
+  properti_id: string;
   comments: Coment[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 interface price {
@@ -52,13 +60,17 @@ export type TestimonialType = {
   quote: string;
   source: string;
 };
+
 export interface CompaniesType {
+  id?: string;
   company?: string;
   since?: string;
   domain?: string;
   category?: string;
   website?: string;
   testimonial?: TestimonialType;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface SliderType {

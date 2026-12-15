@@ -1,29 +1,12 @@
-import { NextResponse } from 'next/server'
-import type {NextRequest} from 'next/server'
+import { updateSession } from "@/app/lib/supabase/middleware";
+import type { NextRequest } from "next/server";
 
-export async function middleware(request:NextRequest) {
-  const token = request.cookies.get('authjs.session-token')?.value || request.cookies.get('__Secure-authjs.session-token')?.value 
-
-  const routes = ['/login','/login/register']
-
-  if(token && routes.includes( request.nextUrl.pathname) ){
-    return NextResponse.redirect(new URL('/',request.url))
-  }
-
-  if(request.nextUrl.pathname === '/login' || request.nextUrl.pathname === '/login/register'){
-    return NextResponse.next()
-  }
-
-  if(!token){
-    return NextResponse.redirect(new URL('/login',request.url))
-  }
-
-  return NextResponse.next()
-
+export async function middleware(request: NextRequest) {
+  return await updateSession(request);
 }
 
 export const config = {
-   matcher: [
-    '/((?!api|_next|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|css|js)|$).*)',
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|css|js|woff|woff2)).*)",
   ],
 };

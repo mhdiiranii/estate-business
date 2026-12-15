@@ -1,34 +1,33 @@
-import dbConnect from "@/app/lib/mongoClient";
-import Properti from "@/app/models/mongoose/Properti";
+import { createClient } from "@/app/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{id:string}> }) {
-  await dbConnect();
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string[] }> }) {
+  const supabase = await createClient();
   const { id } = await params;
 
-  const methodIs = req.method;
-
-  if (methodIs != "POST") {
-    return NextResponse.json({}, { status: 405 });
+  if (req.method !== "POST") {
+    return NextResponse.json({ error: "Method not allowed" }, { status: 405 });
   }
-  
+
   try {
-    const detail = await Properti.findOne({ properties_code: id[0] });
-    if (!detail) {
-      return NextResponse.json({ message: "not-found" }, { status: 404 });
+    const propertiesCode = id[0];
+
+    const { data: detail, error } = await supabase
+      .from("properties")
+      .select("*")
+      .eq("properties_code", propertiesCode)
+      .single();
+
+    if (error) {
+      if (error.code === "PGRST116") {
+        return NextResponse.json({ message: "not-found" }, { status: 404 });
+      }
+      throw error;
     }
 
     return NextResponse.json({ data: detail }, { status: 200 });
   } catch (error) {
-    return NextResponse.json(
-      {
-        message: "there are a problem in server!",
-        operation: false,
-        error:error
-      },
-      {
-        status: 500,
-      }
-    );
+    console.error("Property detail error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

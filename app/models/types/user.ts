@@ -1,27 +1,19 @@
 import z from "zod";
 import { AuthSchema } from "../zod/AuthSchema";
-import User from "../mongoose/User";
+import { registerSchema } from "@/app/lib/validation";
+import { LogInSchema } from "../zod/LogIn";
 
 export type AuthType = z.infer<typeof AuthSchema>;
-export type RegisterUser = z.infer<typeof User>;
+export type RegisterUser = z.infer<typeof registerSchema>;
+export type LogInType = z.infer<typeof LogInSchema>;
 
-export type LogInType = {
-  username?: string;
-  password?: string;
-};
-
-export type SignUpType = {
-  email?:string,
-  username?: string;
-  password?: string;
-};
-
+export type SignUpType = z.infer<typeof AuthSchema>;
 
 export interface MyUser {
-  email:string,
-  username:string,
-  // password:string,
-  role:'user',
-  provider:"local"|"google",
-  userCode:string,
+  id: string;
+  email: string;
+  username: string;
+  role: "user" | "admin";
+  provider: "local" | "google";
+  userCode: string;
 }

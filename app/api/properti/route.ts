@@ -1,86 +1,154 @@
 import DynamicFilter from "@/app/lib/dynamicFilter";
-import dbConnect from "@/app/lib/mongoClient";
-import Properti from "@/app/models/mongoose/Properti";
+import { createClient } from "@/app/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { propertyFilterSchema, paginationSchema } from "@/app/lib/validation";
+import { filterRateLimiter } from "@/app/lib/rateLimit";
+import { ZodError } from "zod";
+
+function getClientIp(req: NextRequest): string {
+  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+         req.headers.get("x-real-ip") ||
+         "unknown";
+}
+
+function addRateLimitHeaders(res: NextResponse, rateLimitInfo: { allowed: boolean; remaining: number; resetTime: number }) {
+  res.headers.set("X-RateLimit-Remaining", rateLimitInfo.remaining.toString());
+  res.headers.set("X-RateLimit-Reset", Math.ceil(rateLimitInfo.resetTime / 1000).toString());
+  if (!rateLimitInfo.allowed) {
+    res.headers.set("Retry-After", Math.ceil((rateLimitInfo.resetTime - Date.now()) / 1000).toString());
+  }
+}
+
+interface FilterValue {
+  gte?: string | number;
+  lte?: string | number;
+}
 
 export async function POST(req: NextRequest) {
-  await dbConnect();
-  const methodIs = req.method;
+  const supabase = await createClient();
 
-  if (methodIs != "POST") {
-    return NextResponse.json({}, { status: 405 });
+  const clientIp = getClientIp(req);
+  const rateLimitInfo = filterRateLimiter(clientIp);
+  if (!rateLimitInfo.allowed) {
+    const response = NextResponse.json(
+      { error: "Too many requests. Please try again later." },
+      { status: 429 }
+    );
+    addRateLimitHeaders(response, rateLimitInfo);
+    return response;
   }
 
-  const data = await req.json();
-
-  if (!data) {
-    return NextResponse.json({}, { status: 400 });
+  if (req.method !== "POST") {
+    return NextResponse.json({ error: "Method not allowed" }, { status: 405 });
   }
-
-  const filter = DynamicFilter(data);
-  const filterItem = await Properti.find(filter);
 
   try {
-    return NextResponse.json(
+    const body = await req.json();
+    const validatedFilter = propertyFilterSchema.parse(body);
+    const filter = DynamicFilter(validatedFilter);
+
+    let query = supabase.from("properties").select("*");
+    Object.entries(filter).forEach(([key, value]) => {
+      if (value && typeof value === "object" && "gte" in value) {
+        query = query.gte(key, (value as FilterValue).gte as string | number);
+      }
+      if (value && typeof value === "object" && "lte" in value) {
+        query = query.lte(key, (value as FilterValue).lte as string | number);
+      }
+      if (value && typeof value !== "object") {
+        query = query.eq(key, value);
+      }
+    });
+
+    const { data: filterItems, error } = await query;
+
+    if (error) throw error;
+
+    const response = NextResponse.json(
       {
         message: "ok",
-        data: filterItem,
-        length: filterItem.length,
+        data: filterItems,
+        length: filterItems?.length || 0,
       },
-      {
-        status: 200,
-      }
+      { status: 200 }
     );
+    addRateLimitHeaders(response, rateLimitInfo);
+    return response;
   } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json(
+        { error: "Invalid filter parameters", details: error.issues },
+        { status: 400 }
+      );
+    }
+    console.error("Filter error:", error);
     return NextResponse.json(
-      {
-        message: "there are a problem in server!",
-        operation: false,
-        error: error,
-      },
-      {
-        status: 500,
-      }
+      { error: "Internal server error" },
+      { status: 500 }
     );
   }
 }
 
 export async function GET(req: NextRequest) {
-  await dbConnect();
+  const supabase = await createClient();
 
-  const methodIs = req.method;
-  const query = req.nextUrl.searchParams;
-  if (methodIs != "GET") {
-    return NextResponse.json({}, { status: 405 });
+  const clientIp = getClientIp(req);
+  const rateLimitInfo = filterRateLimiter(clientIp);
+  if (!rateLimitInfo.allowed) {
+    const response = NextResponse.json(
+      { error: "Too many requests. Please try again later." },
+      { status: 429 }
+    );
+    addRateLimitHeaders(response, rateLimitInfo);
+    return response;
   }
-  if (query) {
-    const page = parseInt(query.get("page") as string);
-    const limit = parseInt(query.get("limit") as string);
-    const skip = (page - 1) * limit;
 
-    const lengthProperties = await Properti.find({})  
-    const count = lengthProperties.length/limit
-    const properti = await Properti.find({}).skip(skip).limit(limit).lean();
-
-    return NextResponse.json({ data: properti, length: count, operation: true }, { status: 200 });
+  if (req.method !== "GET") {
+    return NextResponse.json({ error: "Method not allowed" }, { status: 405 });
   }
 
   try {
-    const properti = await Properti.find({});
-    if (properti.length != 0) {
-      return NextResponse.json({ data: properti, length: properti.length, operation: true }, { status: 200 });
-    }
-    return NextResponse.json({ operation: false }, { status: 404 });
-  } catch (error) {
-    return NextResponse.json(
-      {
-        message: "there are a problem in server!",
-        operation: false,
-        error: error,
-      },
-      {
-        status: 500,
-      }
+    const searchParams = req.nextUrl.searchParams;
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+
+    const { page, limit } = paginationSchema.parse({
+      page: pageParam || "1",
+      limit: limitParam || "10",
+    });
+
+    const skip = (page - 1) * limit;
+
+    const { count: totalItems, error: countError } = await supabase
+      .from("properties")
+      .select("*", { count: "exact", head: true });
+
+    if (countError) throw countError;
+
+    const totalPages = Math.ceil((totalItems || 0) / limit);
+
+    const { data: properties, error } = await supabase
+      .from("properties")
+      .select("*")
+      .range(skip, skip + limit - 1)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const response = NextResponse.json(
+      { data: properties, length: totalPages, totalItems, operation: true },
+      { status: 200 }
     );
+    addRateLimitHeaders(response, rateLimitInfo);
+    return response;
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json(
+        { error: "Invalid pagination parameters", details: error.issues },
+        { status: 400 }
+      );
+    }
+    console.error("GET properties error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
