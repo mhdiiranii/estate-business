@@ -1,19 +1,18 @@
 "use client";
 
-import { RegisterUser, SignUpType } from "@/app/models/types/user";
+import { SignUpType } from "@/app/models/types/user";
 import { AuthSchema } from "@/app/models/zod/AuthSchema";
-import { createClient } from "@/app/lib/supabase/client";
 import { RangeThems } from "@/app/themes";
 import { useState } from "react";
 import { Button, Form, Input, message } from "antd";
-import { FaRegEye, FaRegEyeSlash } from "react-icons/fa";
+import Link from "next/link";
+import { FaArrowLeft, FaRegEye, FaRegEyeSlash } from "react-icons/fa";
 import z from "zod";
 import { useRouter } from "next/navigation";
 
 const Register = () => {
   const [form] = Form.useForm();
   const router = useRouter();
-  const supabase = createClient();
   const [loading, setLoading] = useState(false);
 
   const handleFinish = async (values: SignUpType) => {
@@ -21,31 +20,31 @@ const Register = () => {
       const parsed = AuthSchema.parse(values);
       setLoading(true);
 
-      const { error } = await supabase.auth.signUp({
-        email: parsed.email,
-        password: parsed.password,
-        options: {
-          data: {
-            username: parsed.username,
-          },
-        },
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed),
       });
 
-      if (error) {
-        if (error.message.includes("already registered")) {
-          form.setFields([
-            { name: "email", errors: ["Email already registered"] },
-          ]);
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.error?.includes("already exists") || data.error?.includes("already registered")) {
+          form.setFields([{ name: "email", errors: ["Email already registered"] }]);
+        } else if (data.details) {
+          const err = data.details.map((item: { path: (string | number)[]; message: string }) => ({
+            name: [item.path[0]],
+            errors: [item.message],
+          }));
+          form.setFields(err);
         } else {
-          form.setFields([
-            { name: "username", errors: [error.message] },
-          ]);
+          form.setFields([{ name: "username", errors: [data.error || "Registration failed"] }]);
         }
         setLoading(false);
         return;
       }
 
-      message.success("Account created! Please check your email.");
+      message.success("Account created successfully!");
       router.push("/login");
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -61,7 +60,11 @@ const Register = () => {
 
   return (
     <div className="w-full min-h-[100vh]  flex justify-center items-center p-6">
-      <div className="w-full absolute top-0 flex justify-end items-center p-8 ">
+      <div className="w-full absolute top-0 flex justify-between items-center p-8 ">
+        <Link href="/" className="flex items-center gap-2 !text-black dark:!text-white hover:!text-purple-60 dark:hover:!text-purple-60 transition-colors">
+          <FaArrowLeft />
+          Back to Home
+        </Link>
         <RangeThems />
       </div>
       <Form

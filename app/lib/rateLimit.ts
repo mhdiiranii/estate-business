@@ -65,6 +65,12 @@ export const filterRateLimiter = createRateLimiter({
   keyPrefix: "filter",
 });
 
+export const searchRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000, // 1 minute
+  maxRequests: 30,     // 30 search requests per minute
+  keyPrefix: "search",
+});
+
 // Email-based rate limiter for registration (stricter)
 export const emailRateLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000, // 1 hour

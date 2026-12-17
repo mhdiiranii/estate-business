@@ -1,4 +1,4 @@
-import { createClient } from "@/app/lib/supabase/server";
+import { createAdminClient } from "@/app/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { registerSchema } from "@/app/lib/validation";
 import { authRateLimiter } from "@/app/lib/rateLimit";
@@ -20,7 +20,7 @@ function addRateLimitHeaders(res: NextResponse, rateLimitInfo: { allowed: boolea
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const clientIp = getClientIp(req);
   const rateLimitInfo = authRateLimiter(clientIp);

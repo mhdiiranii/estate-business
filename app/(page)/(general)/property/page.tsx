@@ -1,12 +1,21 @@
 "use client";
 
 import { Button, Col, ConfigProvider, Form, Input, Row, Select } from "antd";
-import { IoIosSearch } from "react-icons/io";
 import Filters from "./(block)/filter";
 import Slider from "@/app/component/slider/slider";
 import Cta from "@/app/(page)/(block)/cta";
+import SearchInput from "./(block)/SearchInput";
+import { useState } from "react";
+import { PropertyFilters } from "@/app/models/types/properti";
 
 const Property = () => {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filters, setFilters] = useState<PropertyFilters>({});
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+  };
+
   return (
     <div className="flex flex-col pb-40 gap-10 md:gap-20 xl:gap-40">
       <section className="mt-28 border-b flex flex-col items-center border-grey-15 dark:bg-linear-[-77deg,rgba(38,38,38,0)_5%,rgba(38,38,38,0.4)_53%,rgba(38,38,38,0.6)_99%]">
@@ -19,13 +28,10 @@ const Property = () => {
         </div>
         <div className="flex flex-col items-center gap-3.5 w-full mx-auto container">
           <div className="flex justify-between gap-12 w-4xl items-center p-5 dark:bg-grey-08 border border-grey-15 rounded-lg">
-            <input className="bg-inherit w-full py-[18px] px-3.5 border-none outline-none" placeholder="Search For A Property" type="text" />
-            <Button type="text" className="!bg-purple-60 !py-[18px] !h-auto !text-white" icon={<IoIosSearch />}>
-              Find Property
-            </Button>
+            <SearchInput onSearch={handleSearch} placeholder="Search For A Property" />
           </div>
           <div className="flex justify-center items-center w-full py-10">
-            <Filters />
+            <Filters onChange={setFilters} />
           </div>
         </div>
       </section>
@@ -35,6 +41,8 @@ const Property = () => {
           viewBtn={false}
           head="Discover a World of Possibilities"
           title="Our portfolio of properties is as diverse as your dreams. Explore the following categories to find the perfect property that resonates with your vision of home"
+          searchQuery={searchQuery}
+          filters={filters}
         />
       </section>
       <section className="flex flex-col gap-20 mx-auto container ">

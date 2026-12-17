@@ -42,15 +42,19 @@ describe("validation schemas", () => {
     it("should validate valid pagination", () => {
       const result = paginationSchema.safeParse({ page: "1", limit: "10" });
       expect(result.success).toBe(true);
-      expect(result.data.page).toBe(1);
-      expect(result.data.limit).toBe(10);
+      if (result.success) {
+        expect(result.data.page).toBe(1);
+        expect(result.data.limit).toBe(10);
+      }
     });
 
     it("should use defaults when not provided", () => {
       const result = paginationSchema.safeParse({});
       expect(result.success).toBe(true);
-      expect(result.data.page).toBe(1);
-      expect(result.data.limit).toBe(10);
+      if (result.success) {
+        expect(result.data.page).toBe(1);
+        expect(result.data.limit).toBe(10);
+      }
     });
 
     it("should reject page < 1", () => {

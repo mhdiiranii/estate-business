@@ -111,6 +111,7 @@ export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const pageParam = searchParams.get("page");
     const limitParam = searchParams.get("limit");
+    const searchParam = searchParams.get("search")?.trim();
 
     const { page, limit } = paginationSchema.parse({
       page: pageParam || "1",
@@ -119,21 +120,47 @@ export async function GET(req: NextRequest) {
 
     const skip = (page - 1) * limit;
 
-    const { count: totalItems, error: countError } = await supabase
-      .from("properties")
-      .select("*", { count: "exact", head: true });
+    const city = searchParams.get("city")?.trim();
+    const propertyType = searchParams.get("property_type")?.trim();
+    const yearBuilt = searchParams.get("year_built")?.trim();
+    const priceMin = searchParams.get("price_min")?.trim();
+    const priceMax = searchParams.get("price_max")?.trim();
+    const areaMin = searchParams.get("area_min")?.trim();
+    const areaMax = searchParams.get("area_max")?.trim();
 
-    if (countError) throw countError;
+    let query = supabase.from("properties").select("*", { count: "exact" });
 
-    const totalPages = Math.ceil((totalItems || 0) / limit);
+    if (searchParam) {
+      const safe = searchParam.replace(/[,()%]/g, " ").trim();
+      if (safe) {
+        const orFilters = [
+          `name.ilike.%${safe}%`,
+          `city.ilike.%${safe}%`,
+          `property_type.ilike.%${safe}%`,
+          `sale_type.ilike.%${safe}%`,
+        ];
+        if (/^\d+$/.test(safe)) {
+          orFilters.push(`price.eq.${safe}`, `rent.eq.${safe}`);
+        }
+        query = query.or(orFilters.join(","));
+      }
+    }
 
-    const { data: properties, error } = await supabase
-      .from("properties")
-      .select("*")
+    if (city) query = query.eq("city", city);
+    if (propertyType) query = query.eq("property_type", propertyType);
+    if (yearBuilt && /^\d{4}$/.test(yearBuilt)) query = query.eq("year_built", Number(yearBuilt));
+    if (priceMin && /^\d+$/.test(priceMin)) query = query.gte("price", Number(priceMin));
+    if (priceMax && /^\d+$/.test(priceMax)) query = query.lte("price", Number(priceMax));
+    if (areaMin && /^\d+$/.test(areaMin)) query = query.gte("area", Number(areaMin));
+    if (areaMax && /^\d+$/.test(areaMax)) query = query.lte("area", Number(areaMax));
+
+    const { data: properties, error, count: totalItems } = await query
       .range(skip, skip + limit - 1)
       .order("created_at", { ascending: false });
 
     if (error) throw error;
+
+    const totalPages = Math.ceil((totalItems || 0) / limit);
 
     const response = NextResponse.json(
       { data: properties, length: totalPages, totalItems, operation: true },
@@ -148,7 +175,12 @@ export async function GET(req: NextRequest) {
         { status: 400 }
       );
     }
-    console.error("GET properties error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
+    const errObj = error && typeof error === 'object' ? error as Record<string, unknown> : null;
+    const errorCode = errObj && 'code' in errObj ? String(errObj.code) : 'unknown';
+    const errorDetails = errObj && 'details' in errObj ? String(errObj.details) : 'none';
+    const errorHint = errObj && 'hint' in errObj ? String(errObj.hint) : 'none';
+    console.error("GET properties error:", { message: errorMessage, code: errorCode, details: errorDetails, hint: errorHint });
+    return NextResponse.json({ error: "Internal server error", details: { message: errorMessage, code: errorCode, details: errorDetails, hint: errorHint } }, { status: 500 });
   }
 }

@@ -28,31 +28,31 @@ describe("DynamicFilter", () => {
   it("should filter by price range", () => {
     const input: FilterType = { price: { min: "100000", max: "500000" } };
     const result = DynamicFilter(input);
-    expect(result).toEqual({ price: { $gte: "100000", $lte: "500000" } });
+    expect(result).toEqual({ price: { gte: "100000", lte: "500000" } });
   });
 
   it("should filter by price min only", () => {
     const input: FilterType = { price: { min: "100000" } };
     const result = DynamicFilter(input);
-    expect(result).toEqual({ price: { $gte: "100000" } });
+    expect(result).toEqual({ price: { gte: "100000" } });
   });
 
   it("should filter by price max only", () => {
     const input: FilterType = { price: { max: "500000" } };
     const result = DynamicFilter(input);
-    expect(result).toEqual({ price: { $lte: "500000" } });
+    expect(result).toEqual({ price: { lte: "500000" } });
   });
 
   it("should filter by rent range", () => {
     const input: FilterType = { rent: { min: "5000", max: "15000" } };
     const result = DynamicFilter(input);
-    expect(result).toEqual({ rent: { $gte: "5000", $lte: "15000" } });
+    expect(result).toEqual({ rent: { gte: "5000", lte: "15000" } });
   });
 
   it("should filter by area range", () => {
     const input: FilterType = { area: { min: "50", max: "200" } };
     const result = DynamicFilter(input);
-    expect(result).toEqual({ area: { $gte: "50", $lte: "200" } });
+    expect(result).toEqual({ area: { gte: "50", lte: "200" } });
   });
 
   it("should combine multiple filters", () => {
@@ -68,8 +68,8 @@ describe("DynamicFilter", () => {
       city: "Tehran",
       property_type: "Apartment",
       sale_type: "Sale",
-      price: { $gte: "100000", $lte: "500000" },
-      area: { $gte: "50", $lte: "200" },
+      price: { gte: "100000", lte: "500000" },
+      area: { gte: "50", lte: "200" },
     });
   });
 

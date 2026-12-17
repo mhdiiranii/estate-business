@@ -56,6 +56,16 @@ export interface FilterType {
   rent?: price;
 }
 
+export interface PropertyFilters {
+  city?: string;
+  property_type?: string;
+  year_built?: string;
+  price_min?: string;
+  price_max?: string;
+  area_min?: string;
+  area_max?: string;
+}
+
 export type TestimonialType = {
   quote: string;
   source: string;

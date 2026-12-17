@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from "axios";
 import { RegisterUser } from "../models/types/user";
+import { PropertyFilters } from "../models/types/properti";
 
 // FIX: Singleton pattern - create axios instance once, reuse across calls
 let axiosInstance: AxiosInstance | null = null;
@@ -29,8 +30,18 @@ function getAxiosInstance(): AxiosInstance {
 const ApiClient = () => {
   const client = getAxiosInstance();
 
-  const getProperti = (page: number, limit: number | null) =>
-    client.get(`properti?page=${page}&limit=${limit}`);
+  const getProperti = (page: number, limit: number | null, search?: string, filters?: PropertyFilters) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) params.append("search", search);
+    if (filters) {
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") {
+          params.append(key, String(value));
+        }
+      });
+    }
+    return client.get(`properti?${params.toString()}`);
+  };
 
   const getCompanies = (page: number, limit: number | null) =>
     client.get(`companies?page=${page}&limit=${limit}`);

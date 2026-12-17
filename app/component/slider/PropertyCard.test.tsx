@@ -8,7 +8,7 @@ const mockProperty = {
   rooms: 3,
   bathrooms: 2,
   property_type: "Apartment",
-  sale_type: "Sale",
+  sale_type: "Sale" as const,
   price: 500000,
   images: ["https://example.com/image1.jpg"],
 };

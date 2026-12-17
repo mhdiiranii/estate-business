@@ -3,30 +3,32 @@
 import { LogInType } from "@/app/models/types/user";
 import { LogInSchema } from "@/app/models/zod/LogIn";
 import { Button, Form, Input, message } from "antd";
-import { createClient } from "@/app/lib/supabase/client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import z from "zod";
-import { FaRegEye, FaRegEyeSlash } from "react-icons/fa6";
+import { FaArrowLeft, FaRegEye, FaRegEyeSlash } from "react-icons/fa6";
 import { RangeThems } from "@/app/themes";
 
 const LogeIn = () => {
   const [form] = Form.useForm();
   const router = useRouter();
-  const supabase = createClient();
 
   const handleFinish = async (values: LogInType) => {
     try {
       LogInSchema.parse(values);
 
-      const { error } = await supabase.auth.signInWithPassword({
-        email: values.username,
-        password: values.password,
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: values.username, password: values.password }),
       });
 
-      if (error) {
+      const data = await res.json();
+
+      if (!res.ok) {
         form.setFields([
-          { name: "username", errors: ["Invalid email or password"] },
-          { name: "password", errors: ["Invalid email or password"] },
+          { name: "username", errors: [data.error || "Invalid email or password"] },
+          { name: "password", errors: [data.error || "Invalid email or password"] },
         ]);
         return;
       }
@@ -47,7 +49,11 @@ const LogeIn = () => {
 
   return (
     <div className="w-full min-h-[100vh]  flex flex-col justify-center items-center p-6">
-      <div className="w-full absolute top-0 flex justify-end items-center p-8 ">
+      <div className="w-full absolute top-0 flex justify-between items-center p-8 ">
+        <Link href="/" className="flex items-center gap-2 !text-black dark:!text-white hover:!text-purple-60 dark:hover:!text-purple-60 transition-colors">
+          <FaArrowLeft />
+          Back to Home
+        </Link>
         <RangeThems />
       </div>
       <Form

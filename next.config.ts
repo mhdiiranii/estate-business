@@ -5,9 +5,13 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        // FIX: Restrict to specific domains instead of wildcard "**" for security
-        // Replace with your actual image CDN domain(s)
         hostname: process.env.NEXT_PUBLIC_IMAGE_DOMAIN || "localhost",
+        port: "",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "picsum.photos",
         port: "",
         pathname: "/**",
       },

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import ApiClient from "@/app/services/ApiClient";
-import { CompaniesType, PropertiType, SliderType } from "@/app/models/types/properti";
+import { CompaniesType, PropertiType, PropertyFilters, SliderType } from "@/app/models/types/properti";
 import SkeletonSlider from "../framer/skeletonSlider";
 import PropertyCard from "./PropertyCard";
 import CompanyCard from "./CompanyCard";
@@ -17,15 +17,19 @@ interface SliderProps {
   viewBtn?: boolean;
   viewBtnText?: string;
   viewBtnHref?: string;
+  searchQuery?: string;
+  filters?: PropertyFilters;
 }
 
 interface GetDataParams {
   query: string;
-  limit: number | null;
+  limit: number;
   page: number;
+  search?: string;
+  filters?: PropertyFilters;
 }
 
-export default function Slider({ query, title, head, viewBtn = true, viewBtnText, viewBtnHref }: SliderProps) {
+export default function Slider({ query, title, head, viewBtn = true, viewBtnText, viewBtnHref, searchQuery, filters }: SliderProps) {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState<number | null>(null);
 
@@ -46,18 +50,28 @@ export default function Slider({ query, title, head, viewBtn = true, viewBtnText
     return () => window.removeEventListener("resize", handleResize);
   }, [query]);
 
-  async function getData({ query, page, limit }: GetDataParams) {
+  async function getData({ query, page, limit, search, filters }: GetDataParams) {
     if (query === "properti") {
-      return await ApiClient().getProperti(page, limit).then((res) => res.data);
+      return await ApiClient().getProperti(page, limit, search, filters).then((res) => res.data);
     } else {
       return await ApiClient().getCompanies(page, limit).then((res) => res.data);
     }
   }
 
+  const filterKey = JSON.stringify(filters ?? {});
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, filterKey]);
+
   const { data, isLoading } = useQuery<SliderType>({
-    queryKey: [query, page, limit],
-    queryFn: async () => await getData({ query, page, limit }),
+    queryKey: [query, page, limit, searchQuery, filterKey],
+    queryFn: async () => {
+      if (limit === null) throw new Error("Limit not set");
+      return await getData({ query, page, limit, search: searchQuery, filters });
+    },
     staleTime: 1000 * 60,
+    enabled: limit !== null,
   });
 
   const totalPages = data?.length ?? 0;
